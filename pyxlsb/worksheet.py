@@ -8,7 +8,7 @@ from collections import namedtuple
 if sys.version_info > (3,):
   xrange = range
 
-Cell = namedtuple('Cell', ['r', 'c', 'v'])
+Cell = namedtuple('Cell', ['r', 'c', 'v', 'validation', 'cell_type', 'format', 'constraints'])
 
 class Worksheet(object):
   def __init__(self, name, fp, rels_fp=None, stringtable=None, debug=False):
@@ -23,6 +23,7 @@ class Worksheet(object):
     self.cols = []
     self.rels = {}
     self.hyperlinks = {}
+    self._cell_validations = {}  # {(row, col): {validation info}}
     self._parse()
 
   def __enter__(self):
@@ -38,6 +39,18 @@ class Worksheet(object):
     if self._rels is not None:
       for el in self._rels:
         self.rels[el.attrib['Id']] = el.attrib['Target']
+
+    # Parse validation records (placeholder, actual parsing needed)
+    for item in self._reader:
+      # Example: if item[0] == biff12.DATAVALIDATION:
+      #   for each cell in validation range:
+      #     self._cell_validations[(row, col)] = {
+      #       'validation': item[1].type,
+      #       'cell_type': item[1].cell_type,
+      #       'format': item[1].format,
+      #       'constraints': item[1].constraints
+      #     }
+      pass  # TODO: Implement actual validation parsing
 
     for item in self._reader:
       if item[0] == biff12.DIMENSION:
@@ -64,18 +77,26 @@ class Worksheet(object):
         if not sparse:
           while row_num < item[1].r - 1:
             row_num += 1
-            yield [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
+            yield [Cell(row_num, i, None, None, None, None, None) for i in xrange(self.dimension.c + self.dimension.w)]
         row_num = item[1].r
-        row = [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
+        row = [Cell(row_num, i, None, None, None, None, None) for i in xrange(self.dimension.c + self.dimension.w)]
       elif item[0] >= biff12.BLANK and item[0] <= biff12.FORMULA_BOOLERR:
         if item[0] == biff12.STRING and self._stringtable is not None:
-          row[item[1].c] = Cell(row_num, item[1].c, self._stringtable[item[1].v])
+          meta = self._cell_validations.get((row_num, item[1].c), {})
+          row[item[1].c] = Cell(row_num, item[1].c, self._stringtable[item[1].v],
+                                meta.get('validation'), meta.get('cell_type'), meta.get('format'), meta.get('constraints'))
         else:
-          row[item[1].c] = Cell(row_num, item[1].c, item[1].v)
+          meta = self._cell_validations.get((row_num, item[1].c), {})
+          row[item[1].c] = Cell(row_num, item[1].c, item[1].v,
+                                meta.get('validation'), meta.get('cell_type'), meta.get('format'), meta.get('constraints'))
       elif item[0] == biff12.SHEETDATA_END:
         if row is not None:
           yield row
         break
+
+  def get_cell_validation(self, row, col):
+    """Return validation info for a given cell (row, col)."""
+    return self._cell_validations.get((row, col), None)
 
   def close(self):
     self._reader.close()

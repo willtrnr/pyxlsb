@@ -43,15 +43,27 @@ Worksheet instance.
 Tip: A ``sheets`` property containing the sheet names is available on
 the Workbook instance.
 
-The ``rows()`` method will hand out an iterator to read the worksheet
-rows.
+
+Cell Metadata and Data Validation
+---------------------------------
+
+Each cell now exposes metadata fields: validation, cell_type, format, and constraints.
+This allows downstream libraries (like pandas) to assign datatypes based on Excel's intended validation/type.
 
 .. code:: python
 
-   # You can use .rows(sparse=True) to skip empty rows
    for row in sheet.rows():
-       print(row)
-   # [Cell(r=0, c=0, v='TEXT'), Cell(r=0, c=1, v=42.1337)]
+       for cell in row:
+           print(cell)
+           # Cell(r=0, c=0, v='TEXT', validation='Text', cell_type='str', format='General', constraints=None)
+
+You can retrieve validation info for a specific cell:
+
+.. code:: python
+
+   info = sheet.get_cell_validation(0, 0)
+   print(info)
+   # {'validation': 'Text', 'cell_type': 'str', 'format': 'General', 'constraints': None}
 
 Do note that dates will appear as floats. You must use the
 ``convert_date(date)`` method from the ``pyxlsb`` module to turn them
