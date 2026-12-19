@@ -2,6 +2,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 from . import biff12
+from .handlers import SheetHandler
 from .reader import BIFF12Reader
 from .stringtable import StringTable
 from .worksheet import Worksheet
@@ -16,6 +17,7 @@ class Workbook(object):
     self._zf = fp
     self._debug = debug
     self._sheets = []
+    self._visible_sheets = []
     self.stringtable = None
     self._parse()
 
@@ -29,6 +31,10 @@ class Workbook(object):
   def sheets(self):
     return [v[0] for v in self._sheets]
 
+  @property
+  def visible_sheets(self):
+    return list(self._visible_sheets)
+
   def _parse(self):
     rels = {}
     with self._zf.open('xl/_rels/workbook.bin.rels', 'r') as zf:
@@ -40,9 +46,15 @@ class Workbook(object):
         temp.write(zf.read())
         temp.seek(0, os.SEEK_SET)
       reader = BIFF12Reader(fp=temp, debug=self._debug)
+      # Keep the default three-field sheet records for other BIFF12 readers.
+      reader.handlers = reader.handlers.copy()
+      reader.register_handler(biff12.SHEET, SheetHandler(include_state=True))
       for item in reader:
         if item[0] == biff12.SHEET:
-          self._sheets.append((item[1].name, rels[item[1].rId]))
+          sheet, state = item[1]
+          self._sheets.append((sheet.name, rels[sheet.rId]))
+          if state == 0:
+            self._visible_sheets.append(sheet.name)
         elif item[0] == biff12.SHEETS_END:
           break
 
