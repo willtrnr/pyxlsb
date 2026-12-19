@@ -41,7 +41,9 @@ Worksheet instance.
        # Do stuff with sheet
 
 Tip: A ``sheets`` property containing the sheet names is available on
-the Workbook instance.
+the Workbook instance. Use ``wb.visible_sheets`` for the names of visible
+sheets only. Numeric indices passed to ``get_sheet`` still refer to the full
+workbook, so use sheet names when iterating over the filtered list.
 
 The ``rows()`` method will hand out an iterator to read the worksheet
 rows.
