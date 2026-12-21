@@ -3,7 +3,6 @@ import posixpath
 import sys
 import xml.etree.ElementTree as ET
 from . import biff12
-from .handlers import SheetHandler
 from .reader import BIFF12Reader
 from .stringtable import StringTable
 from .worksheet import Worksheet
@@ -47,15 +46,11 @@ class Workbook(object):
         temp.write(zf.read())
         temp.seek(0, os.SEEK_SET)
       reader = BIFF12Reader(fp=temp, debug=self._debug)
-      # Keep the default three-field sheet records for other BIFF12 readers.
-      reader.handlers = reader.handlers.copy()
-      reader.register_handler(biff12.SHEET, SheetHandler(include_state=True))
       for item in reader:
         if item[0] == biff12.SHEET:
-          sheet, state = item[1]
-          self._sheets.append((sheet.name, rels[sheet.rId]))
-          if state == 0:
-            self._visible_sheets.append(sheet.name)
+          self._sheets.append((item[1].name, rels[item[1].rId]))
+          if item[1].state == 0:  # 0 is the Sheet State enum value for visible.
+            self._visible_sheets.append(item[1].name)
         elif item[0] == biff12.SHEETS_END:
           break
 

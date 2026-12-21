@@ -45,19 +45,17 @@ class StringInstanceHandler(Handler):
 
 
 class SheetHandler(Handler):
-  cls = namedtuple('sheet', ['sheetId', 'rId', 'name'])
+  cls = namedtuple('sheet', ['sheetId', 'rId', 'name', 'state'])
 
-  def __init__(self, include_state=False):
+  def __init__(self):
     super(SheetHandler, self).__init__()
-    self.include_state = include_state
 
   def read(self, reader, recid, reclen):
     state = reader.read_int()
     sheetid = reader.read_int()
     relid = reader.read_string()
     name = reader.read_string()
-    sheet = self.cls._make([sheetid, relid, name])
-    return (sheet, state) if self.include_state else sheet
+    return self.cls._make([sheetid, relid, name, state])
 
 
 class DimensionHandler(Handler):
