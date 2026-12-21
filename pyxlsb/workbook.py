@@ -17,6 +17,7 @@ class Workbook(object):
     self._zf = fp
     self._debug = debug
     self._sheets = []
+    self._visible_sheets = []
     self.stringtable = None
     self._parse()
 
@@ -29,6 +30,10 @@ class Workbook(object):
   @property
   def sheets(self):
     return [v[0] for v in self._sheets]
+
+  @property
+  def visible_sheets(self):
+    return list(self._visible_sheets)
 
   def _parse(self):
     rels = {}
@@ -44,6 +49,8 @@ class Workbook(object):
       for item in reader:
         if item[0] == biff12.SHEET:
           self._sheets.append((item[1].name, rels[item[1].rId]))
+          if item[1].state == 0:  # 0 is the Sheet State enum value for visible.
+            self._visible_sheets.append(item[1].name)
         elif item[0] == biff12.SHEETS_END:
           break
 
