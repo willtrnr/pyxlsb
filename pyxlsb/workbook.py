@@ -1,4 +1,5 @@
 import os
+import posixpath
 import sys
 import xml.etree.ElementTree as ET
 from . import biff12
@@ -77,16 +78,19 @@ class Workbook(object):
       raise IndexError('sheet index out of range')
 
     name = self._sheets[idx - 1][0]
-    target = self._sheets[idx - 1][1].split('/')
+    target = self._sheets[idx - 1][1]
+    path = posixpath.normpath(posixpath.join('/xl', target)).lstrip('/')
 
     temp = TemporaryFile()
-    with self._zf.open('xl/{}/{}'.format(target[0], target[-1]), 'r') as zf:
+    with self._zf.open(path, 'r') as zf:
       temp.write(zf.read())
       temp.seek(0, os.SEEK_SET)
 
     if rels:
       rels_temp = TemporaryFile()
-      with self._zf.open('xl/{}/_rels/{}.rels'.format(target[0], target[-1]), 'r') as zf:
+      directory, filename = posixpath.split(path)
+      rels_path = posixpath.join(directory, '_rels', filename + '.rels')
+      with self._zf.open(rels_path, 'r') as zf:
         rels_temp.write(zf.read())
         rels_temp.seek(0, os.SEEK_SET)
     else:
