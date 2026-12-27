@@ -67,7 +67,7 @@ class Worksheet(object):
             yield [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
         row_num = item[1].r
         row = [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
-      elif item[0] >= biff12.BLANK and item[0] <= biff12.FORMULA_BOOLERR:
+      elif biff12.BLANK <= item[0] <= biff12.FORMULA_BOOLERR or item[0] == biff12.RICH_STRING:
         if item[0] == biff12.STRING and self._stringtable is not None:
           row[item[1].c] = Cell(row_num, item[1].c, self._stringtable[item[1].v])
         else:

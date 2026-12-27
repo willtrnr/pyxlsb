@@ -117,7 +117,10 @@ class CellHandler(Handler):
       val = reader.read_double()
     elif recid == biff12.STRING:
       val = reader.read_int()
-    elif recid == biff12.FORMULA_STRING:
+    elif recid == biff12.RICH_STRING:
+      reader.skip(1)  # RichStr flags precede the text.
+      val = reader.read_string()
+    elif recid in (biff12.INLINE_STRING, biff12.FORMULA_STRING):
       val = reader.read_string()
     elif recid == biff12.FORMULA_FLOAT:
       val = reader.read_double()

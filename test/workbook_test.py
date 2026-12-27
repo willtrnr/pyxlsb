@@ -3,7 +3,7 @@ import unittest
 from io import BytesIO
 from zipfile import ZipFile
 
-from pyxlsb import Workbook, biff12
+from pyxlsb import Workbook, Worksheet, biff12
 
 
 class SheetTargetTests(unittest.TestCase):
@@ -60,3 +60,29 @@ class SheetVisibilityTests(unittest.TestCase):
         self.assertEqual('Hidden', sheet.name)
       with book.get_sheet('Last') as sheet:
         self.assertEqual('Last', sheet.name)
+
+
+class WorksheetStringTests(unittest.TestCase):
+  def test_inline_and_shared_strings(self):
+    def cell(record, col, value):
+      return struct.pack('<BBII', record, 8 + len(value), col, 0) + value
+
+    def wide(text):
+      data = text.encode('utf-16-le')
+      return struct.pack('<I', len(data) // 2) + data
+
+    # A RichStr with one formatting run, followed by a shared string index.
+    rich = b'\x01' + wide(u'caf\u00e9') + struct.pack('<IHH', 1, 0, 0)
+    data = b''.join([
+      struct.pack('<HBIIII', biff12.DIMENSION, 16, 0, 0, 0, 3),
+      struct.pack('<HB', biff12.SHEETDATA, 0),
+      struct.pack('<BBI', biff12.ROW, 4, 0),
+      cell(0x06, 0, wide(u'\u5546\u54c1')),
+      cell(0x3E, 1, rich),
+      cell(biff12.STRING, 2, struct.pack('<I', 0)),
+      cell(0x06, 3, wide(u'')),
+      struct.pack('<HB', biff12.SHEETDATA_END, 0),
+    ])
+    with Worksheet('A', BytesIO(data), stringtable=['shared']) as sheet:
+      row = next(sheet.rows())
+      self.assertEqual([u'\u5546\u54c1', u'caf\u00e9', 'shared', ''], [c.v for c in row])
