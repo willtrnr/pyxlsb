@@ -19,7 +19,11 @@ class Workbook(object):
     self._sheets = []
     self._visible_sheets = []
     self.stringtable = None
-    self._parse()
+    try:
+      self._parse()
+    except BaseException:
+      self.close()
+      raise
 
   def __enter__(self):
     return self
@@ -54,15 +58,15 @@ class Workbook(object):
         elif item[0] == biff12.SHEETS_END:
           break
 
+    temp = TemporaryFile()
     try:
-      temp = TemporaryFile()
       with self._zf.open('xl/sharedStrings.bin', 'r') as zf:
         temp.write(zf.read())
         temp.seek(0, os.SEEK_SET)
       self.stringtable = StringTable(fp=temp)
     except KeyError:
       temp.close()
-    except Exception:
+    except BaseException:
       temp.close()
       raise
 
@@ -77,23 +81,32 @@ class Workbook(object):
     path = posixpath.normpath(posixpath.join('/xl', target)).lstrip('/')
 
     temp = TemporaryFile()
-    with self._zf.open(path, 'r') as zf:
-      temp.write(zf.read())
-      temp.seek(0, os.SEEK_SET)
+    rels_temp = None
+    try:
+      with self._zf.open(path, 'r') as zf:
+        temp.write(zf.read())
+        temp.seek(0, os.SEEK_SET)
 
-    if rels:
-      rels_temp = TemporaryFile()
-      directory, filename = posixpath.split(path)
-      rels_path = posixpath.join(directory, '_rels', filename + '.rels')
-      with self._zf.open(rels_path, 'r') as zf:
-        rels_temp.write(zf.read())
-        rels_temp.seek(0, os.SEEK_SET)
-    else:
-      rels_temp = None
+      if rels:
+        rels_temp = TemporaryFile()
+        directory, filename = posixpath.split(path)
+        rels_path = posixpath.join(directory, '_rels', filename + '.rels')
+        with self._zf.open(rels_path, 'r') as zf:
+          rels_temp.write(zf.read())
+          rels_temp.seek(0, os.SEEK_SET)
 
-    return Worksheet(name=name, fp=temp, rels_fp=rels_temp, stringtable=self.stringtable, debug=self._debug)
+      return Worksheet(name=name, fp=temp, rels_fp=rels_temp, stringtable=self.stringtable, debug=self._debug)
+    except BaseException:
+      try:
+        temp.close()
+      finally:
+        if rels_temp is not None:
+          rels_temp.close()
+      raise
 
   def close(self):
-    self._zf.close()
-    if self.stringtable is not None:
-      self.stringtable.close()
+    try:
+      self._zf.close()
+    finally:
+      if self.stringtable is not None:
+        self.stringtable.close()

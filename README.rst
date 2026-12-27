@@ -40,6 +40,11 @@ Worksheet instance.
    with wb.get_sheet('Sheet1') as sheet:
        # Do stuff with sheet
 
+Close each worksheet as well as the workbook, either with the context
+managers shown above or by calling ``close()`` on each object. Closing a
+workbook does not close worksheets that have already been opened. If opening
+a workbook or worksheet fails, its acquired resources are closed automatically.
+
 Tip: A ``sheets`` property containing the sheet names is available on
 the Workbook instance. Use ``wb.visible_sheets`` for the names of visible
 sheets only. Numeric indices passed to ``get_sheet`` still refer to the full
