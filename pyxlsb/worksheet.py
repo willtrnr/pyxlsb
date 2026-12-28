@@ -16,14 +16,19 @@ class Worksheet(object):
     self.name = name
     self._reader = BIFF12Reader(fp=fp, debug=debug)
     self._rels_fp = rels_fp
-    self._rels = ET.parse(rels_fp).getroot() if rels_fp is not None else None
+    self._rels = None
     self._stringtable = stringtable
     self._data_offset = 0
     self.dimension = None
     self.cols = []
     self.rels = {}
     self.hyperlinks = {}
-    self._parse()
+    try:
+      self._rels = ET.parse(rels_fp).getroot() if rels_fp is not None else None
+      self._parse()
+    except BaseException:
+      self.close()
+      raise
 
   def __enter__(self):
     return self
@@ -78,6 +83,8 @@ class Worksheet(object):
         break
 
   def close(self):
-    self._reader.close()
-    if self._rels_fp is not None:
-      self._rels_fp.close()
+    try:
+      self._reader.close()
+    finally:
+      if self._rels_fp is not None:
+        self._rels_fp.close()
