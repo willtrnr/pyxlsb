@@ -18,6 +18,8 @@ class Workbook(object):
     self._debug = debug
     self._sheets = []
     self._visible_sheets = []
+    self._worksheets = []
+    self._chartsheets = []
     self.stringtable = None
     try:
       self._parse()
@@ -39,11 +41,19 @@ class Workbook(object):
   def visible_sheets(self):
     return list(self._visible_sheets)
 
+  @property
+  def worksheets(self):
+    return list(self._worksheets)
+
+  @property
+  def chartsheets(self):
+    return list(self._chartsheets)
+
   def _parse(self):
     rels = {}
     with self._zf.open('xl/_rels/workbook.bin.rels', 'r') as zf:
       for el in ET.parse(zf).getroot():
-        rels[el.attrib['Id']] = el.attrib['Target']
+        rels[el.attrib['Id']] = el.attrib
 
     with TemporaryFile() as temp:
       with self._zf.open('xl/workbook.bin', 'r') as zf:
@@ -52,7 +62,13 @@ class Workbook(object):
       reader = BIFF12Reader(fp=temp, debug=self._debug)
       for item in reader:
         if item[0] == biff12.SHEET:
-          self._sheets.append((item[1].name, rels[item[1].rId]))
+          rel = rels[item[1].rId]
+          self._sheets.append((item[1].name, rel['Target']))
+          kind = rel.get('Type', '').rsplit('/', 1)[-1]
+          if kind == 'worksheet':
+            self._worksheets.append(item[1].name)
+          elif kind == 'chartsheet':
+            self._chartsheets.append(item[1].name)
           if item[1].state == 0:  # 0 is the Sheet State enum value for visible.
             self._visible_sheets.append(item[1].name)
         elif item[0] == biff12.SHEETS_END:

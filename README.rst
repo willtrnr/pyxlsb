@@ -47,8 +47,11 @@ a workbook or worksheet fails, its acquired resources are closed automatically.
 
 Tip: A ``sheets`` property containing the sheet names is available on
 the Workbook instance. Use ``wb.visible_sheets`` for the names of visible
-sheets only. Numeric indices passed to ``get_sheet`` still refer to the full
-workbook, so use sheet names when iterating over the filtered list.
+sheets only. Use ``wb.worksheets`` and ``wb.chartsheets`` for names grouped
+by sheet type, including hidden sheets. Sheets with missing or unrecognized
+relationship types remain in ``wb.sheets`` but appear in neither group.
+Numeric indices passed to ``get_sheet`` still refer to the full workbook,
+so use sheet names when iterating over ``wb.worksheets``.
 
 The ``rows()`` method will hand out an iterator to read the worksheet
 rows.
