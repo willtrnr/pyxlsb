@@ -88,12 +88,17 @@ class Workbook(object):
         temp.seek(0, os.SEEK_SET)
 
       if rels:
-        rels_temp = TemporaryFile()
         directory, filename = posixpath.split(path)
         rels_path = posixpath.join(directory, '_rels', filename + '.rels')
-        with self._zf.open(rels_path, 'r') as zf:
-          rels_temp.write(zf.read())
-          rels_temp.seek(0, os.SEEK_SET)
+        try:
+          rels_file = self._zf.open(rels_path, 'r')
+        except KeyError:
+          pass  # A worksheet without relationships need not have a .rels part.
+        else:
+          with rels_file:
+            rels_temp = TemporaryFile()
+            rels_temp.write(rels_file.read())
+            rels_temp.seek(0, os.SEEK_SET)
 
       return Worksheet(name=name, fp=temp, rels_fp=rels_temp, stringtable=self.stringtable, debug=self._debug)
     except BaseException:
