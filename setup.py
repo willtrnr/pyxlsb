@@ -1,5 +1,7 @@
 import os.path
+
 from setuptools import setup
+
 from pyxlsb import __version__
 
 # Get a handy base dir
@@ -8,7 +10,7 @@ project_dir = os.path.abspath(os.path.dirname(__file__))
 with open(os.path.join(project_dir, 'README.rst')) as f:
   README = f.read()
 
-setup(
+_ = setup(
   name='pyxlsb',
   version=__version__,
 
@@ -34,7 +36,12 @@ setup(
     'Programming Language :: Python :: 3.6',
     'Programming Language :: Python :: 3.7',
     'Programming Language :: Python :: 3.8',
-    'Programming Language :: Python :: 3.9'
+    'Programming Language :: Python :: 3.9',
+    'Programming Language :: Python :: 3.10',
+    'Programming Language :: Python :: 3.11',
+    'Programming Language :: Python :: 3.12',
+    'Programming Language :: Python :: 3.13',
+    'Programming Language :: Python :: 3.14'
   ],
 
   packages=['pyxlsb']
