@@ -39,14 +39,16 @@ class SheetMetadataTests(unittest.TestCase):
       return struct.pack('<I', len(text)) + text.encode('utf-16-le')
 
     data = BytesIO()
-    names = ['First', 'Hidden', 'VeryHidden', 'Chart', 'Last']
+    names = ['First', 'Hidden', 'VeryHidden', 'Chart', 'Last', 'ExtensionWorksheet', 'ExtensionChart']
     records = []
     relationships = []
     with ZipFile(data, 'w') as archive:
-      for i, state in enumerate([0, 1, 2, 0, 0]):
+      for i, state in enumerate([0, 1, 2, 0, 0, 0, 0]):
         rid = 'rId%d' % (i + 1)
-        kind = 'chartsheet' if names[i] == 'Chart' else 'worksheet'
+        kind = 'chartsheet' if names[i] in ('Chart', 'ExtensionChart') else 'worksheet'
         rel_type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + kind
+        if names[i].startswith('Extension'):
+          rel_type = 'https://example.org/extensions/' + kind
         target = 'parts/sheet%d.bin' % (i + 1)
         part = struct.pack('<II', state, i + 1) + wide(rid) + wide(names[i])
         records.append(struct.pack('<HB', biff12.SHEET, len(part)) + part)
@@ -56,7 +58,7 @@ class SheetMetadataTests(unittest.TestCase):
       archive.writestr('xl/_rels/workbook.bin.rels', '<Relationships>%s</Relationships>' % ''.join(relationships))
 
     with Workbook(ZipFile(data)) as book:
-      self.assertEqual(['First', 'Chart', 'Last'], book.visible_sheets)
+      self.assertEqual(['First', 'Chart', 'Last', 'ExtensionWorksheet', 'ExtensionChart'], book.visible_sheets)
       self.assertEqual(['First', 'Hidden', 'VeryHidden', 'Last'], book.worksheets)
       self.assertEqual(['Chart'], book.chartsheets)
       with book.get_sheet(5) as sheet:

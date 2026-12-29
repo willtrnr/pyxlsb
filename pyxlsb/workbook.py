@@ -11,6 +11,13 @@ from tempfile import TemporaryFile
 if sys.version_info > (3,):
   basestring = (str, bytes)
 
+WORKSHEET_RELATIONSHIP_TYPES = frozenset((
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet',
+))
+CHARTSHEET_RELATIONSHIP_TYPES = frozenset((
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet',
+))
+
 class Workbook(object):
   def __init__(self, fp, debug=False):
     super(Workbook, self).__init__()
@@ -64,10 +71,10 @@ class Workbook(object):
         if item[0] == biff12.SHEET:
           rel = rels[item[1].rId]
           self._sheets.append((item[1].name, rel['Target']))
-          kind = rel.get('Type', '').rsplit('/', 1)[-1]
-          if kind == 'worksheet':
+          kind = rel.get('Type')
+          if kind in WORKSHEET_RELATIONSHIP_TYPES:
             self._worksheets.append(item[1].name)
-          elif kind == 'chartsheet':
+          elif kind in CHARTSHEET_RELATIONSHIP_TYPES:
             self._chartsheets.append(item[1].name)
           if item[1].state == 0:  # 0 is the Sheet State enum value for visible.
             self._visible_sheets.append(item[1].name)
