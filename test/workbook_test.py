@@ -33,28 +33,36 @@ class SheetTargetTests(unittest.TestCase):
     self.check_target('parts/sheets/sheet1.bin', 'xl/parts/sheets/sheet1.bin')
 
 
-class SheetVisibilityTests(unittest.TestCase):
-  def test_visible_sheets_preserve_workbook_indices(self):
+class SheetMetadataTests(unittest.TestCase):
+  def test_sheet_filters_preserve_workbook_indices(self):
     def wide(text):
       return struct.pack('<I', len(text)) + text.encode('utf-16-le')
 
     data = BytesIO()
-    names = ['First', 'Hidden', 'VeryHidden', 'Last']
+    names = ['First', 'Hidden', 'VeryHidden', 'Chart', 'Last', 'ExtensionWorksheet', 'ExtensionChart']
     records = []
     relationships = []
     with ZipFile(data, 'w') as archive:
-      for i, state in enumerate([0, 1, 2, 0]):
+      for i, state in enumerate([0, 1, 2, 0, 0, 0, 0]):
         rid = 'rId%d' % (i + 1)
-        target = 'worksheets/sheet%d.bin' % (i + 1)
+        kind = 'chartsheet' if names[i] in ('Chart', 'ExtensionChart') else 'worksheet'
+        rel_type = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/' + kind
+        if names[i].startswith('Extension'):
+          rel_type = 'https://example.org/extensions/' + kind
+        target = 'parts/sheet%d.bin' % (i + 1)
         part = struct.pack('<II', state, i + 1) + wide(rid) + wide(names[i])
         records.append(struct.pack('<HB', biff12.SHEET, len(part)) + part)
-        relationships.append('<Relationship Id="%s" Target="%s"/>' % (rid, target))
+        relationships.append('<Relationship Id="%s" Target="%s" Type="%s"/>' % (rid, target, rel_type))
         archive.writestr('xl/' + target, b'')
       archive.writestr('xl/workbook.bin', b''.join(records))
       archive.writestr('xl/_rels/workbook.bin.rels', '<Relationships>%s</Relationships>' % ''.join(relationships))
 
     with Workbook(ZipFile(data)) as book:
-      self.assertEqual(['First', 'Last'], book.visible_sheets)
+      self.assertEqual(['First', 'Chart', 'Last', 'ExtensionWorksheet', 'ExtensionChart'], book.visible_sheets)
+      self.assertEqual(['First', 'Hidden', 'VeryHidden', 'Last'], book.worksheets)
+      self.assertEqual(['Chart'], book.chartsheets)
+      with book.get_sheet(5) as sheet:
+        self.assertEqual('Last', sheet.name)
       self.assertEqual(names, book.sheets)
       with book.get_sheet(2) as sheet:
         self.assertEqual('Hidden', sheet.name)

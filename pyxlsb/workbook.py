@@ -11,6 +11,13 @@ from tempfile import TemporaryFile
 if sys.version_info > (3,):
   basestring = (str, bytes)
 
+WORKSHEET_RELATIONSHIP_TYPES = frozenset((
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet',
+))
+CHARTSHEET_RELATIONSHIP_TYPES = frozenset((
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet',
+))
+
 class Workbook(object):
   def __init__(self, fp, debug=False):
     super(Workbook, self).__init__()
@@ -18,6 +25,8 @@ class Workbook(object):
     self._debug = debug
     self._sheets = []
     self._visible_sheets = []
+    self._worksheets = []
+    self._chartsheets = []
     self.stringtable = None
     try:
       self._parse()
@@ -39,11 +48,19 @@ class Workbook(object):
   def visible_sheets(self):
     return list(self._visible_sheets)
 
+  @property
+  def worksheets(self):
+    return list(self._worksheets)
+
+  @property
+  def chartsheets(self):
+    return list(self._chartsheets)
+
   def _parse(self):
     rels = {}
     with self._zf.open('xl/_rels/workbook.bin.rels', 'r') as zf:
       for el in ET.parse(zf).getroot():
-        rels[el.attrib['Id']] = el.attrib['Target']
+        rels[el.attrib['Id']] = el.attrib
 
     with TemporaryFile() as temp:
       with self._zf.open('xl/workbook.bin', 'r') as zf:
@@ -52,7 +69,13 @@ class Workbook(object):
       reader = BIFF12Reader(fp=temp, debug=self._debug)
       for item in reader:
         if item[0] == biff12.SHEET:
-          self._sheets.append((item[1].name, rels[item[1].rId]))
+          rel = rels[item[1].rId]
+          self._sheets.append((item[1].name, rel['Target']))
+          kind = rel.get('Type')
+          if kind in WORKSHEET_RELATIONSHIP_TYPES:
+            self._worksheets.append(item[1].name)
+          elif kind in CHARTSHEET_RELATIONSHIP_TYPES:
+            self._chartsheets.append(item[1].name)
           if item[1].state == 0:  # 0 is the Sheet State enum value for visible.
             self._visible_sheets.append(item[1].name)
         elif item[0] == biff12.SHEETS_END:
