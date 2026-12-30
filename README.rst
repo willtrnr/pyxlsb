@@ -40,6 +40,12 @@ Worksheet instance.
    with wb.get_sheet('Sheet1') as sheet:
        # Do stuff with sheet
 
+By default, worksheet relationships are not loaded (``rels=False``).
+Use ``get_sheet(idx, rels=True)`` to require them; a missing worksheet
+relationship part raises ``KeyError``. Use ``rels='optional'`` to load
+relationships if that part exists, or leave ``sheet.rels`` empty if it
+does not. Errors in an existing relationship part still propagate.
+
 Close each worksheet as well as the workbook, either with the context
 managers shown above or by calling ``close()`` on each object. Closing a
 workbook does not close worksheets that have already been opened. If opening

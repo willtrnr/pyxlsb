@@ -93,7 +93,8 @@ class Workbook(object):
         try:
           rels_file = self._zf.open(rels_path, 'r')
         except KeyError:
-          pass  # A worksheet without relationships need not have a .rels part.
+          if rels != 'optional':
+            raise
         else:
           with rels_file:
             rels_temp = TemporaryFile()
