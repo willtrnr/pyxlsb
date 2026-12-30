@@ -2,12 +2,13 @@ import struct
 import unittest
 from io import BytesIO
 from zipfile import ZipFile
+from xml.etree.ElementTree import ParseError
 
 from pyxlsb import Workbook, biff12
 
 
 class SheetTargetTests(unittest.TestCase):
-  def check_target(self, target, path):
+  def check_target(self, target, path, has_rels=True, rels=True, malformed=False):
     data = BytesIO()
     with ZipFile(data, 'w') as archive:
       archive.writestr('xl/_rels/workbook.bin.rels',
@@ -16,15 +17,35 @@ class SheetTargetTests(unittest.TestCase):
       sheet = struct.pack('<III2sI2s', 0, 1, 1, b'r\x00', 1, b'A\x00')
       archive.writestr('xl/workbook.bin', struct.pack('<HB', biff12.SHEET, len(sheet)) + sheet)
       archive.writestr(path, b'')
-      archive.writestr(path.rsplit('/', 1)[0] + '/_rels/sheet1.bin.rels',
-        '<Relationships><Relationship Id="ref" Target="example"/></Relationships>')
+      if has_rels:
+        archive.writestr(path.rsplit('/', 1)[0] + '/_rels/sheet1.bin.rels',
+          '<Relationships' if malformed else
+          '<Relationships><Relationship Id="ref" Target="example"/></Relationships>')
 
     with Workbook(ZipFile(data)) as book:
-      with book.get_sheet('A', rels=True) as sheet:
-        self.assertEqual(sheet.rels['ref'], 'example')
+      with book.get_sheet('A', rels=rels) as sheet:
+        self.assertEqual(sheet.rels, {'ref': 'example'} if rels and has_rels else {})
 
   def test_relative(self):
     self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin')
+
+  def test_optional_relationships_missing(self):
+    self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', has_rels=False, rels='optional')
+
+  def test_optional_relationships_present(self):
+    self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', rels='optional')
+
+  def test_required_relationships_missing(self):
+    with self.assertRaises(KeyError):
+      self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', has_rels=False, rels=True)
+
+  def test_relationships_disabled(self):
+    self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', rels=False)
+    self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', has_rels=False, rels=False)
+
+  def test_optional_relationships_malformed(self):
+    with self.assertRaises(ParseError):
+      self.check_target('worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin', rels='optional', malformed=True)
 
   def test_absolute(self):
     self.check_target('/xl/worksheets/sheet1.bin', 'xl/worksheets/sheet1.bin')
