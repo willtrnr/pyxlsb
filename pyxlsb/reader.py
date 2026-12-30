@@ -109,6 +109,8 @@ class BIFF12Reader(object):
     biff12.BOOLERR:         CellHandler(),
     biff12.BOOL:            CellHandler(),
     biff12.FLOAT:           CellHandler(),
+    biff12.INLINE_STRING:   CellHandler(),
+    biff12.RICH_STRING:     CellHandler(),
     biff12.STRING:          CellHandler(),
     biff12.FORMULA_STRING:  CellHandler(),
     biff12.FORMULA_FLOAT:   CellHandler(),
