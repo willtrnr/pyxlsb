@@ -3,7 +3,7 @@ import unittest
 from io import BytesIO
 from zipfile import ZipFile
 
-from pyxlsb import Workbook, biff12
+from pyxlsb import Workbook, Worksheet, biff12
 
 
 class SheetTargetTests(unittest.TestCase):
@@ -68,3 +68,37 @@ class SheetMetadataTests(unittest.TestCase):
         self.assertEqual('Hidden', sheet.name)
       with book.get_sheet('Last') as sheet:
         self.assertEqual('Last', sheet.name)
+
+
+class WorksheetLimitsTests(unittest.TestCase):
+  RELS = b'<Relationships><Relationship Id="r" Target="example"/></Relationships>'
+
+  def sheet(self, last_col, row, link):
+    # One row holding a single cell in the last column, then one hyperlink.
+    records = b''.join(struct.pack('<HB' if recid > 0xFF else '<BB', recid, len(data)) + data for recid, data in [
+      (biff12.DIMENSION, struct.pack('<4I', 0, row, last_col, last_col)),
+      (biff12.SHEETDATA, b''),
+      (biff12.ROW, struct.pack('<I', row)),
+      (biff12.FLOAT, struct.pack('<IId', last_col, 0, 1.5)),
+      (biff12.SHEETDATA_END, b''),
+      (biff12.HYPERLINK, struct.pack('<5I2s', *(link + (1, b'r\x00'))))
+    ])
+    return Worksheet('A', BytesIO(records), rels_fp=BytesIO(self.RELS))
+
+  def test_last_cell_is_read(self):
+    with self.sheet(16383, 1048575, (1048575, 1048575, 16383, 16383)) as sheet:
+      rows = list(sheet.rows(sparse=True))
+      self.assertEqual(1, len(rows))
+      self.assertEqual((1048575, 16383, 1.5), rows[0][-1])
+      self.assertEqual({(1048575, 16383): 'r'}, sheet.hyperlinks)
+
+  def test_cells_past_the_limits_are_refused(self):
+    for last_col, row in [(0, 1048576), (16384, 0)]:
+      with self.sheet(last_col, row, (0, 0, 0, 0)) as sheet:
+        for sparse in (False, True):
+          with self.assertRaises(ValueError):
+            next(sheet.rows(sparse=sparse))
+
+    for link in [(0, 1048576, 0, 0), (0, 0, 0, 16384)]:
+      with self.assertRaises(ValueError):
+        self.sheet(0, 0, link)
