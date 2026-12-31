@@ -10,11 +10,14 @@ def open_workbook(name, debug=False):
   zf = ZipFile(name, 'r')
   return Workbook(fp=zf, debug=debug)
 
-def convert_date(date):
+def convert_date(date, date1904=False):
   if not isinstance(date, int) and not isinstance(date, float):
     return None
 
   from datetime import datetime, timedelta
+  if date1904:
+    # Day 0 is Jan 1st 1904, there is no fake leap day in this date system
+    return datetime(1904, 1, 1, 0, 0, 0) + timedelta(seconds=round(date * 24 * 60 * 60))
   if int(date) == 0:
     return datetime(1900, 1, 1, 0, 0, 0) + timedelta(seconds=round(date * 24 * 60 * 60))
   elif int(date) >= 61:

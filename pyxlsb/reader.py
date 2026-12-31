@@ -85,6 +85,7 @@ class BIFF12Reader(object):
   handlers = {
     # Workbook part handlers
     biff12.WORKBOOK:   BasicHandler('workbook'),
+    biff12.WORKBOOKPR: WorkbookPropertiesHandler(),
     biff12.SHEETS:     BasicHandler('sheets'),
     biff12.SHEETS_END: BasicHandler('/sheets'),
     biff12.SHEET:      SheetHandler(),

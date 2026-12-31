@@ -73,5 +73,13 @@ into ``datetime`` instances.
    print(convert_date(41235.45578))
    # datetime.datetime(2012, 11, 22, 10, 56, 19)
 
+Workbooks can count days from 1904 instead of 1900, mostly those created by
+older versions of Excel for Mac. Pass ``wb.date1904`` to get the right dates
+from both kinds:
+
+.. code:: python
+
+   print(convert_date(cell.v, wb.date1904))
+
 .. |PyPI| image:: https://img.shields.io/pypi/v/pyxlsb.svg
    :target: https://pypi.python.org/pypi/pyxlsb
