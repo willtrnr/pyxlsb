@@ -8,7 +8,16 @@ from collections import namedtuple
 if sys.version_info > (3,):
   xrange = range
 
+MAX_ROWS = 1048576
+MAX_COLS = 16384
+
 Cell = namedtuple('Cell', ['r', 'c', 'v'])
+
+def _check_limits(row=0, col=0):
+  if row > MAX_ROWS:
+    raise ValueError('Row {} is beyond the Excel limit of {} rows'.format(row, MAX_ROWS))
+  if col > MAX_COLS:
+    raise ValueError('Column {} is beyond the Excel limit of {} columns'.format(col, MAX_COLS))
 
 class Worksheet(object):
   def __init__(self, name, fp, rels_fp=None, stringtable=None, debug=False):
@@ -54,6 +63,7 @@ class Worksheet(object):
         if self._rels is None:
           break
       elif item[0] == biff12.HYPERLINK and self._rels is not None:
+        _check_limits(row=item[1].r + item[1].h, col=item[1].c + item[1].w)
         for r in xrange(item[1].h):
           for c in xrange(item[1].w):
             self.hyperlinks[item[1].r + r, item[1].c + c] = item[1].rId
@@ -66,12 +76,15 @@ class Worksheet(object):
       if item[0] == biff12.ROW and item[1].r != row_num:
         if row is not None:
           yield row
+        _check_limits(row=item[1].r + 1)
+        cols = self.dimension.c + self.dimension.w
+        _check_limits(col=cols)
         if not sparse:
           while row_num < item[1].r - 1:
             row_num += 1
-            yield [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
+            yield [Cell(row_num, i, None) for i in xrange(cols)]
         row_num = item[1].r
-        row = [Cell(row_num, i, None) for i in xrange(self.dimension.c + self.dimension.w)]
+        row = [Cell(row_num, i, None) for i in xrange(cols)]
       elif item[0] >= biff12.BLANK and item[0] <= biff12.FORMULA_BOOLERR:
         if item[0] == biff12.STRING and self._stringtable is not None:
           row[item[1].c] = Cell(row_num, item[1].c, self._stringtable[item[1].v])
