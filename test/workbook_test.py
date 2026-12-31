@@ -1,9 +1,10 @@
 import struct
 import unittest
+from datetime import datetime
 from io import BytesIO
 from zipfile import ZipFile
 
-from pyxlsb import Workbook, biff12
+from pyxlsb import Workbook, biff12, convert_date
 
 
 class SheetTargetTests(unittest.TestCase):
@@ -68,3 +69,29 @@ class SheetMetadataTests(unittest.TestCase):
         self.assertEqual('Hidden', sheet.name)
       with book.get_sheet('Last') as sheet:
         self.assertEqual('Last', sheet.name)
+
+
+class DateSystemTests(unittest.TestCase):
+  def read_date1904(self, properties):
+    data = BytesIO()
+    with ZipFile(data, 'w') as archive:
+      archive.writestr('xl/_rels/workbook.bin.rels', '<Relationships/>')
+      archive.writestr('xl/workbook.bin', properties)
+    with Workbook(ZipFile(data)) as book:
+      return book.date1904
+
+  def test_workbook_date1904(self):
+    # Bit 0 of the flags is the date system, the other bits are unrelated.
+    for flags, expected in [(0x00000001, True), (0x00010021, True), (0x00000000, False), (0x00010020, False)]:
+      record = struct.pack('<HBIII', biff12.WORKBOOKPR, 12, flags, 0, 0)
+      self.assertIs(self.read_date1904(record), expected)
+    self.assertIs(self.read_date1904(struct.pack('<HB', biff12.WORKBOOKPR, 0)), False)
+    self.assertIs(self.read_date1904(b''), False)
+
+  def test_convert_date(self):
+    self.assertEqual(convert_date(41235.45578), datetime(2012, 11, 22, 10, 56, 19))
+    self.assertEqual(convert_date(41235.45578, False), datetime(2012, 11, 22, 10, 56, 19))
+    self.assertEqual(convert_date(39773.45578, True), datetime(2012, 11, 22, 10, 56, 19))
+    self.assertEqual(convert_date(0, True), datetime(1904, 1, 1))
+    self.assertEqual(convert_date(60, True), datetime(1904, 3, 1))
+    self.assertIsNone(convert_date('text', True))

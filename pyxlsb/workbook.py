@@ -27,6 +27,7 @@ class Workbook(object):
     self._visible_sheets = []
     self._worksheets = []
     self._chartsheets = []
+    self._date1904 = False
     self.stringtable = None
     try:
       self._parse()
@@ -56,6 +57,10 @@ class Workbook(object):
   def chartsheets(self):
     return list(self._chartsheets)
 
+  @property
+  def date1904(self):
+    return self._date1904
+
   def _parse(self):
     rels = {}
     with self._zf.open('xl/_rels/workbook.bin.rels', 'r') as zf:
@@ -68,7 +73,9 @@ class Workbook(object):
         temp.seek(0, os.SEEK_SET)
       reader = BIFF12Reader(fp=temp, debug=self._debug)
       for item in reader:
-        if item[0] == biff12.SHEET:
+        if item[0] == biff12.WORKBOOKPR:
+          self._date1904 = item[1].date1904
+        elif item[0] == biff12.SHEET:
           rel = rels[item[1].rId]
           self._sheets.append((item[1].name, rel['Target']))
           kind = rel.get('Type')

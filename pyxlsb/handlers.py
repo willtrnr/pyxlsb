@@ -20,6 +20,17 @@ class BasicHandler(Handler):
     return self.name
 
 
+class WorkbookPropertiesHandler(Handler):
+  cls = namedtuple('workbookPr', ['date1904'])
+
+  def __init__(self):
+    super(WorkbookPropertiesHandler, self).__init__()
+
+  def read(self, reader, recid, reclen):
+    flags = reader.read_int() or 0
+    return self.cls._make([flags & 0x01 != 0])
+
+
 class StringTableHandler(Handler):
   cls = namedtuple('sst', ['count', 'uniqueCount'])
 
